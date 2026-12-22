@@ -1,0 +1,9 @@
+01 Jan 07:20 | soil  34.9% | temp 20.2C | PUMP ON
+01 Jan 08:30 | soil  62.6% | temp 22.9C | PUMP OFF
+01 Jan 14:00 | soil  34.9% | temp 31.4C | PUMP ON
+01 Jan 15:10 | soil  62.7% | temp 31.9C | PUMP OFF
+02 Jan 06:10 | soil  34.9% | temp 19.0C | PUMP ON
+02 Jan 07:20 | soil  63.3% | temp 20.5C | PUMP OFF
+02 Jan 13:10 | soil  34.8% | temp 30.8C | PUMP ON
+02 Jan 14:20 | soil  63.3% | temp 32.0C | PUMP OFF
+SUMMARY: 4 irrigation cycles, pump ON 280 min in 48 h (simulated)

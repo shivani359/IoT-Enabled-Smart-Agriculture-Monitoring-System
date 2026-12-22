@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Smart Farm Monitor</title>
+<meta name="claude:search" content="A simulated smart agriculture dashboard with live soil moisture, temperature, humidity and light readings. Users control an irrigation pump automatically or by hand, set thresholds and add rain. It is an IoT smart farming demo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f6f1;--card:#fff;--fg:#1c2b1f;--mut:#5d6b60;--line:#d8e0d6;--acc:#2e7d46;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111713;--card:#1a231d;--fg:#e8efe9;--mut:#9caea1;--line:#2d3b31;--acc:#63c27f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111713;--card:#1a231d;--fg:#e8efe9;--mut:#9caea1;--line:#2d3b31;--acc:#63c27f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:16px}h1{font-size:22px;margin:0}p{color:var(--mut);margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}.grid .card{margin:0}
+.v{font-size:26px;font-weight:700}small{color:var(--mut)}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--fg);cursor:pointer;margin:0 6px 6px 0}
+button.on{background:var(--acc);color:var(--bg)}button:disabled{opacity:.4}
+input[type=range]{width:100%;accent-color:var(--acc)}canvas{width:100%;height:200px;display:block}
+#log{max-height:160px;overflow:auto;font:13px ui-monospace,monospace}
+</style></head><body><main>
+<h1>🌱 Smart Farm Monitor</h1><p>Simulated sensor data. Each second is 10 farm minutes.</p>
+<div class="grid">
+<div class="card"><small>Soil moisture</small><div class="v" id="soil"></div></div>
+<div class="card"><small>Temperature</small><div class="v" id="temp"></div></div>
+<div class="card"><small>Humidity</small><div class="v" id="hum"></div></div>
+<div class="card"><small>Light</small><div class="v" id="light"></div></div>
+<div class="card"><small>Pump</small><div class="v" id="pump"></div><small id="clock"></small></div>
+</div>
+<div class="card">
+<button id="auto" class="on">Auto mode</button><button id="manual" disabled>Toggle pump</button><button id="rain">Rain: off</button><button id="pause">▶ Start</button><button id="reset">↺ Reset</button>
+<div><label>Pump ON below <b id="lv"></b>%<input type="range" id="lo" min="10" max="50" value="35"></label></div>
+<div><label>Pump OFF above <b id="hv"></b>%<input type="range" id="hi" min="55" max="90" value="60"></label></div>
+</div>
+<div class="card"><small>Soil moisture history (%) with thresholds</small><canvas id="c"></canvas></div>
+<div class="card"><small>Event log</small><div id="log"></div></div>
+</main><script>
+const $=id=>document.getElementById(id);
+let soil=48,pump=false,auto=true,rain=false,paused=false,min=360,hist=[];
+function log(m){const d=document.createElement('div');d.textContent=$('clock').textContent+'  '+m;$('log').prepend(d);if($('log').children.length>50)$('log').lastChild.remove()}
+function setPump(v,why){if(v!==pump){pump=v;log('Pump '+(v?'ON':'OFF')+' ('+why+')')}}
+function step(){
+ min+=10;const h=(min/60)%24,sun=Math.max(0,Math.sin(Math.PI*(h-6)/12));
+ const temp=24+8*Math.sin(Math.PI*(h-9)/12)+Math.random()-.5-(rain?3:0);
+ const hum=Math.min(99,65-1.8*(temp-24)+(rain?20:0)+Math.random()*2);
+ const light=sun*100*(rain?.35:1);
+ soil+=(pump?4:-(.25+.7*sun))+(rain?1.5:0);soil=Math.max(0,Math.min(100,soil));
+ $('clock').textContent='Day '+(1+Math.floor(min/1440))+' '+String(Math.floor(h)).padStart(2,'0')+':'+String(min%60).padStart(2,'0');
+ if(auto){const lo=+$('lo').value,hi=+$('hi').value;
+  if(rain)setPump(false,'rain, irrigation skipped');else if(soil<lo)setPump(true,'soil dry');else if(soil>hi)setPump(false,'soil wet enough')}
+ hist.push(soil);if(hist.length>144)hist.shift();
+ $('temp').textContent=temp.toFixed(1)+' °C';$('hum').textContent=hum.toFixed(0)+' %';$('light').textContent=light.toFixed(0)+' %';
+ draw();
+}
+function draw(){
+ $('soil').textContent=soil.toFixed(1)+' %';$('pump').textContent=pump?'ON':'OFF';
+ $('lv').textContent=$('lo').value;$('hv').textContent=$('hi').value;
+ const c=$('c'),w=c.width=c.clientWidth,H=c.height=200,x=c.getContext('2d'),y=v=>H-v/100*H;
+ const line=(col,pts)=>{x.strokeStyle=col;x.lineWidth=2;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke()};
+ line('#d9534f',[[0,y(+$('lo').value)],[w,y(+$('lo').value)]]);line('#3b8fd9',[[0,y(+$('hi').value)],[w,y(+$('hi').value)]]);
+ line('#b07a3c',hist.map((v,i)=>[i/143*w,y(v)]));
+}
+$('auto').onclick=()=>{auto=!auto;$('auto').className=auto?'on':'';$('auto').textContent=auto?'Auto mode':'Manual mode';$('manual').disabled=auto;log(auto?'Auto mode':'Manual mode')};
+$('manual').onclick=()=>{setPump(!pump,'manual');draw()};
+$('rain').onclick=()=>{rain=!rain;$('rain').className=rain?'on':'';$('rain').textContent='Rain: '+(rain?'on':'off')};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Start':'⏸ Pause'};
+$('lo').oninput=$('hi').oninput=draw;
+function reset(){
+ soil=48;pump=false;auto=true;rain=false;paused=true;min=350;hist=[];
+ $('lo').value=35;$('hi').value=60;$('log').textContent='';
+ $('auto').className='on';$('auto').textContent='Auto mode';$('manual').disabled=true;
+ $('rain').className='';$('rain').textContent='Rain: off';$('pause').textContent='▶ Start';
+ step();
+}
+$('reset').onclick=reset;
+reset();setInterval(()=>paused||step(),1000);
+</script></body></html>
